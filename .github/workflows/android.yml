@@ -1,0 +1,52 @@
+name: Gerar APK DinDin
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - principal
+
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar arquivos do repositório
+        uses: actions/checkout@v4
+
+      - name: Preparar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Preparar Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Extrair projeto Android
+        run: |
+          ZIP="$(find . -maxdepth 2 -type f -iname '*.zip' | head -n 1)"
+          if [ -z "$ZIP" ]; then
+            echo "Nenhum arquivo ZIP foi encontrado no repositório."
+            exit 1
+          fi
+          mkdir projeto
+          unzip -q "$ZIP" -d projeto
+          PROJECT_DIR="$(find projeto -type f -name settings.gradle -printf '%h\n' | head -n 1)"
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Não encontrei settings.gradle dentro do ZIP."
+            exit 1
+          fi
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Compilar APK de depuração
+        run: gradle -p "$PROJECT_DIR" assembleDebug
+
+      - name: Disponibilizar APK para baixar
+        uses: actions/upload-artifact@v4
+        with:
+          name: DinDin-APK
+          path: projeto/**/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
